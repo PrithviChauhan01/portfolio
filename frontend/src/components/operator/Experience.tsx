@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import gsap from "gsap";
@@ -27,23 +27,34 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const Scene = dynamic(() => import("./Scene"), { ssr: false });
 const HeroHead = dynamic(() => import("./hero/HeroHead"), { ssr: false });
 
+// If the blue pill's trip to /resume hasn't happened after this long, come back to the hero
+// rather than sit on the black fade.
+const LEAVE_TIMEOUT = 8000; // ms
+
 /**
  * Returning visitors land in the hero. ?intro in the URL ignores the saved choice and plays
  * the intro (boot + pills; with reduced motion the boot is skipped, as everywhere).
+ * Anyone landing in the hero from the résumé (its "Enter the system" link, ?hero, or a saved
+ * blue pill) is in the system now: the choice becomes red.
  */
-function initialStage(): Stage {
+function initialStage(forceHero: boolean): Stage {
   const params = new URLSearchParams(window.location.search);
-  // ?hero (the résumé's way back in): straight to the hero, without saving a choice.
-  if (params.has("hero")) return "hero";
-  const replay = params.has("intro");
-  if (!replay && readIntroChoice()) return "hero";
+  const saved = readIntroChoice();
+  if (params.has("hero") || (saved === "blue" && !params.has("intro"))) {
+    saveIntroChoice("red");
+    return "hero";
+  }
+  if (forceHero) return "hero"; // the error fallback (ExperienceLoader): skip the intro
+  if (!params.has("intro") && saved) return "hero";
   return window.matchMedia(REDUCED_MOTION_QUERY).matches ? "choice" : "boot";
 }
 
-export default function Experience() {
+export default function Experience({ forceHero = false }: { forceHero?: boolean }) {
   const router = useRouter();
   const reducedMotion = usePrefersReducedMotion();
-  const [stage, setStage] = useState<Stage>(initialStage);
+  const [stage, setStage] = useState<Stage>(() => initialStage(forceHero));
+  const [leaving, setLeaving] = useState(false); // blue pill: fading out to /resume
+  const leftForResume = useRef(false);
   const [hovered, setHovered] = useState<Pill | null>(null);
   const [diveSkippable, setDiveSkippable] = useState(false); // the red pill's dive is playing
   const anim = useRef(createSceneAnim(stage));
@@ -109,20 +120,64 @@ export default function Experience() {
     timeline.current?.progress(1);
   }, []);
 
-  /** HUD "Replay": forget the choice and run the intro again from the boot. */
-  const replay = useCallback(() => {
-    clearIntroChoice();
+  /** Back to the top in a clean stage: every timeline stopped, the fade cleared, the scene reset. */
+  const restart = useCallback((start: Stage) => {
     timeline.current?.kill();
+    if (fadeRef.current) gsap.set(fadeRef.current, { opacity: 0 });
     jumpToTop();
-    const start: Stage = reducedMotion ? "choice" : "boot";
     Object.assign(anim.current, createSceneAnim(start));
     setHovered(null);
     setDiveSkippable(false);
+    setLeaving(false);
     setZone("hero");
     setWarpPhase("idle");
     setProgramIndex(0);
     setStage(start);
-  }, [reducedMotion]);
+  }, []);
+
+  /** HUD "Replay": forget the choice and run the intro again from the boot. */
+  const replay = useCallback(() => {
+    clearIntroChoice();
+    restart(reducedMotion ? "choice" : "boot");
+  }, [reducedMotion, restart]);
+
+  /** Into the hero, as a red-pill visitor: rain, head and the name decoding in. */
+  const landInHero = useCallback(() => {
+    saveIntroChoice("red");
+    restart("hero");
+  }, [restart]);
+
+  // With cacheComponents, Next keeps this page mounted but hidden (React Activity) while the
+  // résumé is open, and browser Back shows it again exactly as it was left: black, mid blue
+  // pill. Layout effects re-run when it's shown again, so this is where it lands in the hero.
+  // (A fresh navigation, such as the résumé's "Enter the system" link, remounts it instead:
+  // see ExperienceLoader.)
+  useLayoutEffect(() => {
+    if (!leftForResume.current) return;
+    leftForResume.current = false;
+    landInHero();
+  }, [landInHero]);
+
+  // Never stay on the black fade: if the trip to /resume stalls, come back to the hero.
+  // (Hiding the page for /resume cleans this effect up, which cancels the timer.)
+  useEffect(() => {
+    if (!leaving) return;
+    const timer = window.setTimeout(() => {
+      console.error("[experience] /resume didn't open; back to the hero");
+      leftForResume.current = false;
+      landInHero();
+    }, LEAVE_TIMEOUT);
+    return () => window.clearTimeout(timer);
+  }, [leaving, landInHero]);
+
+  /** The WebGL scene failed: log it and make sure the visitor is in the hero, not on black. */
+  const sceneFailed = useCallback(
+    (error: unknown) => {
+      console.error("[experience] the 3D scene failed; continuing in the hero without it", error);
+      if (stage !== "hero") landInHero();
+    },
+    [stage, landInHero],
+  );
 
   const choose = useCallback(
     (pill: Pill) => {
@@ -132,6 +187,8 @@ export default function Experience() {
 
       if (pill === "blue") {
         setStage("dive"); // hides the buttons; the blue pill stays put under the fade
+        setLeaving(true);
+        leftForResume.current = true;
         if (reducedMotion || !fadeRef.current) {
           router.push("/resume");
         } else {
@@ -163,15 +220,17 @@ export default function Experience() {
   return (
     // Every visual layer is fixed; in the hero stage the page scrolls through ProgramsSection.
     <div ref={rootRef} className="relative bg-black">
-      <Scene
-        stage={stage}
-        hovered={hovered}
-        anim={anim}
-        reducedMotion={reducedMotion}
-        eventSource={rootRef}
-        paused={programsShown}
-        zone={zone}
-      />
+      <SceneBoundary onError={sceneFailed}>
+        <Scene
+          stage={stage}
+          hovered={hovered}
+          anim={anim}
+          reducedMotion={reducedMotion}
+          eventSource={rootRef}
+          paused={programsShown}
+          zone={zone}
+        />
+      </SceneBoundary>
 
       {stage === "boot" && <BootSequence onDone={finishBoot} />}
       {stage === "choice" && <ChoiceButtons hovered={hovered} onHover={setHovered} onChoose={choose} />}
@@ -235,4 +294,18 @@ export default function Experience() {
       <div ref={fadeRef} className="pointer-events-none fixed inset-0 z-30 bg-black opacity-0" />
     </div>
   );
+}
+
+/** A WebGL failure (no context, shader error) drops the canvas instead of the whole page. */
+class SceneBoundary extends Component<{ onError: (error: unknown) => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    this.props.onError(error);
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
 }
