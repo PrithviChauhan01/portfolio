@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+/* Portrait screens: pills stack vertically. Matches pillLayout() in choice/layout.ts. */
+@custom-variant narrow {
+  @media (max-aspect-ratio: 4/5) {
+    @slot;
+  }
+}
+
+/*
+ * Phones, tablets and touch screens only. Laptops and desktops (1024px and wider with a mouse or
+ * trackpad) never match these, so they stay exactly as designed. Keep in sync with
+ * shared/device.ts.
+ *   mob   – below 1024px, or a touch screen
+ *   touch – a touch screen (no hover, or a coarse pointer)
+ *   phone – portrait phones, and phones on their side
+ *   short – a phone on its side (short and touch)
+ */
+@custom-variant mob {
+  @media (max-width: 1023.98px), (hover: none), (pointer: coarse) {
+    @slot;
+  }
+}
+@custom-variant touch {
+  @media (hover: none), (pointer: coarse) {
+    @slot;
+  }
+}
+@custom-variant phone {
+  @media (max-width: 639.98px), (max-height: 540px) and (hover: none), (max-height: 540px) and (pointer: coarse) {
+    @slot;
+  }
+}
+@custom-variant short {
+  @media (max-height: 540px) and (hover: none), (max-height: 540px) and (pointer: coarse) {
+    @slot;
+  }
+}
+
+@theme inline {
+  --font-mono: var(--font-mono-op), ui-monospace, monospace;
+  --font-display: var(--font-name), sans-serif;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes pulse-soft {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+body {
+  background: #000;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Touch screens: no grey tap flash, and no double-tap zoom delay on controls. */
+@media (hover: none), (pointer: coarse) {
+  a,
+  button {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+}
+
+@media print {
+  body {
+    background: #fff;
+  }
+}
