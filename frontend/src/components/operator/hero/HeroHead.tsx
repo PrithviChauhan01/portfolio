@@ -179,9 +179,14 @@ export default function HeroHead({
 
   // The warp: stop rendering once the head has fallen away, and lift the rain dimming with it.
   useEffect(() => {
+    let wasGone: boolean | null = null;
     const tick = () => {
       const w = anim.current.warp;
-      setGone(w >= BREAK.end);
+      // React state only when it flips, not on every tick.
+      if ((w >= BREAK.end) !== wasGone) {
+        wasGone = w >= BREAK.end;
+        setGone(wasGone);
+      }
       if (dimRef.current) dimRef.current.style.opacity = String(1 - smoothstep(BREAK.from, BREAK.end, w));
     };
     tick();
@@ -252,9 +257,15 @@ function ModelSource({
 }) {
   const gltf = useGLTF(HEAD_GLB, DRACO_PATH);
   useEffect(() => {
-    const head = buildModelHead(gltf.scene, count);
-    if (head) onReady(head);
-    else onError();
+    // Built in a Web Worker (headModel.ts): the main thread stays free while it samples.
+    let live = true;
+    buildModelHead(gltf.scene, count).then(
+      (head) => live && (head ? onReady(head) : onError()),
+      () => live && onError(),
+    );
+    return () => {
+      live = false;
+    };
   }, [gltf, count, onReady, onError]);
   return null;
 }
