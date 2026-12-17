@@ -121,7 +121,7 @@ export default function SkillsUpload({
   }, [reducedMotion]);
 
   return (
-    <section ref={rootRef} aria-hidden className="relative z-[7] px-5 pb-[35vh] pt-[40vh]">
+    <section ref={rootRef} data-scene aria-hidden className="relative z-[7] px-5 pb-[35vh] pt-[40vh]">
       <div className="mx-auto max-w-[680px] font-mono uppercase">
         <div className="flex items-center text-[13px] tracking-[0.12em] text-[#c9f7d6] sm:text-[15px]">
           <span data-header className="inline-block overflow-hidden whitespace-pre align-bottom">

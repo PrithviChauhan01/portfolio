@@ -7,12 +7,12 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { projects } from "@/data/projects";
 import { CRT_VH, CrtOverlay, LINE_AT, clearCrt, drawCrt } from "../file/CrtCut";
 import { isTouchDevice, liteFor, MOBILE_QUERY, TIER, useMediaQuery, useTier } from "../shared/device";
-import { isMobileScroll, scrollLength, scrollToY, TOUCH_LENGTH } from "../shared/smoothScroll";
+import { isMobileScroll, scrollLength, scrollToY, TOUCH_LENGTH, TOUCH_SNAP_FORWARD } from "../shared/smoothScroll";
 import type { SceneAnim, Zone } from "../types";
 import type { Progress } from "./ObjectRig";
 import ProgramLog from "./ProgramLog";
 import ProgramText from "./ProgramText";
-import { SEGMENT_VH, entryWhiteAt, flashAt, phaseAt, snapTarget } from "./scrollModel";
+import { SEGMENT_VH, entryWhiteAt, flashAt, phaseAt, snapTarget, snapTargetTouch } from "./scrollModel";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -29,10 +29,15 @@ const WASH_REDUCED: [number, number] = [0.15, 0.6]; // reduced motion: a quick p
 const SNAP_DELAY = 0.2; // seconds the scroll must be still before settling into a hold zone
 const SNAP_DURATION = 0.5; // seconds for the settle (ease-out)
 const SNAP_DELAY_TOUCH = 0.45; // touch: longer, and never while a finger is down
-const SNAP_DURATION_TOUCH = 0.9; // phones and tablets: a slower settle, so the transition reads
+const SNAP_DURATION_TOUCH = 0.6; // phones and tablets: the settle across a gap between projects
 // Phones and tablets: every scroll length here is × TOUCH_LENGTH (shared/smoothScroll.ts).
 // Scroll weight per program, hold zones, flash and entry reveal: see scrollModel.ts.
 // ------------------------------------------------------------------------------------------
+
+/** ScrollTrigger id of the pinned programs (one segment per project, then the CRT). */
+export const PROGRAMS_TRIGGER = "programs";
+/** Share of the pinned scroll that is the programs (the rest is the CRT transition). */
+export const PROGRAMS_SHARE = (SEGMENT_VH * projects.length) / (SEGMENT_VH * projects.length + CRT_VH);
 
 /** HUD state during the warp: idle (not started), loading (in progress), white (washed out). */
 export type WarpPhase = "idle" | "loading" | "white";
@@ -167,6 +172,7 @@ export default function ProgramsSection({
       // 2. The Construct: starts exactly where the warp ends (the pin's start is the end of the warp
       // room), with the first program already assembled. One segment of scroll per program.
       const programs = ScrollTrigger.create({
+        id: PROGRAMS_TRIGGER, // the touch scroll rail reads the project positions from it
         trigger: section,
         start: "top top",
         end: () => `+=${window.innerHeight * totalVh * scrollLength()}`,
@@ -236,11 +242,13 @@ export default function ProgramsSection({
             if (!programs.isActive) return;
             const now = split(programs.progress);
             if (now.crt > 0) return;
-            // Phones and tablets: a swipe that rests inside a hold zone stays there (short swipes
-            // would otherwise always be pulled back); one that rests in a transition settles into
-            // the next hold zone in its direction, never further.
+            // Phones and tablets: see snapTargetTouch (never pulls a swipe back inside a project,
+            // moves on past TOUCH_SNAP_FORWARD of a gap, never more than one project).
             const mobile = isMobileScroll();
-            const target = snapTarget(now.programs * count, direction, count, !mobile);
+            const position = now.programs * count;
+            const target = mobile
+              ? snapTargetTouch(position, direction, count, TOUCH_SNAP_FORWARD)
+              : snapTarget(position, direction, count);
             if (target === null) return;
             const y = programs.start + (target / count) * (programs.end - programs.start) * (programsVh / totalVh);
             if (Math.abs(y - window.scrollY) > 2) scrollToY(y, { duration: mobile ? SNAP_DURATION_TOUCH : SNAP_DURATION });

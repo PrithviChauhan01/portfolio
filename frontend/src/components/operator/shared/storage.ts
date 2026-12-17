@@ -27,3 +27,22 @@ export function saveIntroChoice(choice: IntroChoice) {
     // Storage blocked (private mode, disabled cookies): the intro just plays again.
   }
 }
+
+const SWIPED_KEY = "operator:swiped";
+
+/** Phones and tablets: has the visitor scrolled the hero before? (The SWIPE UP hint shows once.) */
+export function hasSwiped(): boolean {
+  try {
+    return window.localStorage.getItem(SWIPED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function saveSwiped() {
+  try {
+    window.localStorage.setItem(SWIPED_KEY, "1");
+  } catch {
+    // Storage blocked: the hint just shows again next visit.
+  }
+}

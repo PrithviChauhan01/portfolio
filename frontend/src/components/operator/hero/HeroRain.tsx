@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { atlasUniforms } from "../shared/glyphAtlas";
-import { liteFor, TIER, useTier } from "../shared/device";
+import { isMobileScroll, liteFor, TIER, useTier } from "../shared/device";
 import type { SceneAnim } from "../types";
 import { heroFragmentShader, heroVertexShader } from "./heroShader";
 
@@ -217,7 +217,10 @@ export default function HeroRain({ anim, reducedMotion, cellHeight, dim = 1, bur
     const surge = reducedMotion ? 0 : anim.current.surge;
     // The warp only shapes the hero's rain: calm mode and the contact flood bring back normal rain.
     const warpFx = reducedMotion ? 0 : warp * (1 - Math.max(anim.current.calm, flood));
-    const ramp = smoothstep(WARP_RAMP[0], WARP_RAMP[1], warpFx);
+    // Phones and tablets: a linear ramp, so the first pixels of a swipe already speed the rain up.
+    const ramp = isMobileScroll()
+      ? THREE.MathUtils.clamp((warpFx - WARP_RAMP[0]) / (WARP_RAMP[1] - WARP_RAMP[0]), 0, 1)
+      : smoothstep(WARP_RAMP[0], WARP_RAMP[1], warpFx);
     const streak = smoothstep(WARP_STREAK[0], WARP_STREAK[1], warpFx);
     const speedScale = THREE.MathUtils.lerp(1, WARP_SPEED, ramp);
     const trailScale = THREE.MathUtils.lerp(1, WARP_TRAIL, ramp) * THREE.MathUtils.lerp(1, STREAK_TRAIL, streak);

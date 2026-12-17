@@ -1,6 +1,7 @@
 "use client";
 
 import type { RefObject } from "react";
+import { isMobileScroll } from "../shared/device";
 
 // --- Feel (all in CRT progress, 0..1, scrubbed by scroll) ---------------------------------
 export const CRT_VH = 1.2; // viewport heights of scroll for the whole power-down / power-up
@@ -61,8 +62,10 @@ export function drawCrt(overlay: HTMLDivElement, screen: HTMLElement | null, sec
     return;
   }
 
-  // 1. Squeeze: the picture collapses vertically, brightening into a line.
-  const squeeze = easeIn(clamp01((t - SQUEEZE[0]) / (SQUEEZE[1] - SQUEEZE[0])));
+  // 1. Squeeze: the picture collapses vertically, brightening into a line. Phones and tablets:
+  // linear, so the very first pixels of a swipe already squeeze it (no dead start).
+  const squeezeT = clamp01((t - SQUEEZE[0]) / (SQUEEZE[1] - SQUEEZE[0]));
+  const squeeze = isMobileScroll() ? squeezeT : easeIn(squeezeT);
   const scaleY = 1 - (1 - MIN_SCALE_Y) * squeeze;
   if (screen) {
     screen.style.transform = t > 0 ? `scaleY(${scaleY})` : "";

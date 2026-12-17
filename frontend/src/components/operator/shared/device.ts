@@ -14,6 +14,10 @@ export const PHONE_QUERY = "(max-width: 639.98px), (max-height: 540px) and (hove
 const matches = (query: string) => typeof window !== "undefined" && window.matchMedia(query).matches;
 export const isTouchDevice = () => matches(TOUCH_QUERY);
 
+let mobileMql: MediaQueryList | null = null;
+/** Phones and tablets (touch, or narrower than 1024px). Cheap enough to call every frame. */
+export const isMobileScroll = () => (mobileMql ??= window.matchMedia(MOBILE_QUERY)).matches;
+
 /** A media query as React state (client components only). */
 export function useMediaQuery(query: string) {
   return useSyncExternalStore(

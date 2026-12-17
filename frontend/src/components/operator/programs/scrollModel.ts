@@ -73,17 +73,38 @@ export const entryWhiteAt = (position: number) => 1 - smoothstep(0, ENTRY_REVEAL
  * Targets are only hold-zone centres. Resting inside a hold zone settles to its centre; resting
  * in a transition settles in the direction of travel (just past a hold zone going down → the
  * next project). Before the first / after the last hold zone, scrolling on out is left alone.
- * settleInHold false (phones and tablets): resting inside a hold zone stays put.
  */
-export function snapTarget(position: number, direction: number, count: number, settleInHold = true): number | null {
+export function snapTarget(position: number, direction: number, count: number): number | null {
   const index = Math.min(count - 1, Math.max(0, Math.floor(position)));
   const local = position - index;
   let target: number;
-  if (local >= IN_END && local <= HOLD_END) {
-    if (!settleInHold) return null;
-    target = index;
-  } else if (local > HOLD_END) target = direction > 0 ? index + 1 : index;
+  if (local >= IN_END && local <= HOLD_END) target = index;
+  else if (local > HOLD_END) target = direction > 0 ? index + 1 : index;
   else target = direction < 0 ? index - 1 : index;
   if (target < 0 || target > count - 1) return null;
   return target + HOLD_CENTRE;
+}
+
+const EDGE = 0.002; // land just inside a hold zone, never on its boundary
+
+/**
+ * Phones and tablets: where to settle after a swipe (segment position), or null to stay.
+ * Inside a hold zone a swipe always stays where it ended, so every swipe moves the project on
+ * (rotation, log lines). In the gap between two hold zones it moves on to the next hold zone in
+ * its direction once it is `forward` (0..1) of the way across the gap, and otherwise settles
+ * back to the edge of the one it came from. It lands on the near edge of the hold zone, not its
+ * centre, so the next swipe still has the whole project to move through. Never more than one.
+ */
+export function snapTargetTouch(position: number, direction: number, count: number, forward: number): number | null {
+  const index = Math.min(count - 1, Math.max(0, Math.floor(position)));
+  const local = position - index;
+  if (local >= IN_END && local <= HOLD_END) return null;
+  const before = local > HOLD_END ? index : index - 1; // the hold zone above the gap...
+  const after = before + 1; // ...and the one below it
+  const gapStart = before + HOLD_END;
+  const across = (position - gapStart) / (1 - HOLD_END + IN_END); // 0..1 down through the gap
+  const moved = direction > 0 ? across : 1 - across;
+  const toAfter = direction > 0 ? moved >= forward : moved < forward;
+  if (toAfter) return after > count - 1 ? null : after + IN_END + EDGE;
+  return before < 0 ? null : before + HOLD_END - EDGE;
 }

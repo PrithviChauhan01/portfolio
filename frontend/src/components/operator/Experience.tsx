@@ -9,8 +9,10 @@ import BootSequence from "./boot/BootSequence";
 import ChoiceButtons from "./choice/ChoiceButtons";
 import { playDive } from "./dive/diveTimeline";
 import Hud from "./hud/Hud";
+import ScrollRail from "./hud/ScrollRail";
+import SwipeHint from "./hud/SwipeHint";
 import { isLiteDevice, REDUCED_MOTION_QUERY, usePrefersReducedMotion } from "./shared/hooks";
-import { isTouchDevice } from "./shared/device";
+import { isTouchDevice, TOUCH_QUERY, useMediaQuery } from "./shared/device";
 import { jumpToTop, startSmoothScroll } from "./shared/smoothScroll";
 import { clearIntroChoice, readIntroChoice, saveIntroChoice, type IntroChoice } from "./shared/storage";
 import HeroName from "./hero/HeroName";
@@ -68,6 +70,8 @@ export default function Experience({ forceHero = false }: { forceHero?: boolean 
   const [programIndex, setProgramIndex] = useState(0);
   const programsShown = zone === "programs";
   const warping = zone === "hero" && warpPhase !== "idle";
+  const hudLight = programsShown || (zone === "hero" && warpPhase === "white");
+  const touchUi = useMediaQuery(TOUCH_QUERY); // the scroll rail and swipe hint: touch devices only
 
   useEffect(() => {
     // The page always starts at the top: the intro and the warp depend on it.
@@ -260,9 +264,11 @@ export default function Experience({ forceHero = false }: { forceHero?: boolean 
           />
           {/* Wrapper so the contact scene can fade the HUD out over the footer. */}
           <div ref={hudLayerRef}>
+            {touchUi && <ScrollRail light={hudLight} />}
+            {touchUi && <SwipeHint />}
             <Hud
               onReplay={replay}
-              light={programsShown || (zone === "hero" && warpPhase === "white")}
+              light={hudLight}
               pulse={zone === "hero" && !warping}
               progressBar={warping ? warpBarRef : undefined}
               status={

@@ -2,7 +2,7 @@ import Lenis from "lenis";
 import "lenis/dist/lenis.css";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { MOBILE_QUERY } from "./device";
+import { isMobileScroll } from "./device";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -11,17 +11,19 @@ const LERP = 0.08; // wheel smoothing: lower = heavier, more weighted
 
 // Phones and tablets only (touch, or narrower than 1024px). Laptops and desktops never use these.
 // Tune the phone scroll speed here.
-export const TOUCH_LENGTH = 1.8; // scroll-scrubbed scenes (warp, programs, CRT) are this much longer
-const TOUCH_MULTIPLIER = 0.6; // finger drag → page scroll (lower = slower, more deliberate)
+export const TOUCH_LENGTH = 1.25; // scroll-scrubbed scenes (warp, programs, CRT) are this much longer
+const TOUCH_MULTIPLIER = 1.0; // Lenis touchMultiplier: finger drag → page scroll (lower = slower)
+// Programs: a swipe that ends in the gap between two projects moves on to the next one once it
+// is this far (0..1) across the gap; short of it, it settles back. Never more than one project.
+export const TOUCH_SNAP_FORWARD = 0.25;
 const TOUCH_LERP = 0.08; // glide after the finger lifts (lower = longer, softer glide)
 const TOUCH_INERTIA = 1.5; // fling strength (Lenis touchInertiaExponent; its default is 1.7)
-const TOUCH_MAX_FLING = 1.2; // a fling never carries further than this, in viewport heights
+const TOUCH_MAX_FLING = 1.5; // a fling never carries further than this, in viewport heights
 // ------------------------------------------------------------------------------------------
 
 let lenis: Lenis | null = null;
 
-/** Phones and tablets: the deliberate touch scroll and the longer scrubbed scenes apply. */
-export const isMobileScroll = () => window.matchMedia(MOBILE_QUERY).matches;
+export { isMobileScroll };
 
 /** Scroll length multiplier for the scrubbed scenes: TOUCH_LENGTH on phones and tablets, else 1. */
 export const scrollLength = () => (isMobileScroll() ? TOUCH_LENGTH : 1);

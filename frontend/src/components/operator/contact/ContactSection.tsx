@@ -182,7 +182,7 @@ export default function ContactSection({ anim, hudLayer, reducedMotion, onZoneCh
   };
 
   return (
-    <section ref={rootRef} aria-labelledby="channel-heading" className="relative z-[7] flex min-h-svh flex-col">
+    <section ref={rootRef} data-scene aria-labelledby="channel-heading" className="relative z-[7] flex min-h-svh flex-col">
       {/* Same soft vignette as the hero, so the text sits cleanly on the rain. */}
       <div
         aria-hidden
