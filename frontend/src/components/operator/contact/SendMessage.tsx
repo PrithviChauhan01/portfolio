@@ -42,11 +42,14 @@ export default function SendMessage({ className }: { className: string }) {
       setOpen(false);
       buttonRef.current?.focus();
     };
+    // Esc on window, capture phase, so it closes the popover wherever focus is. Checked by hand:
+    // open the popover, press Esc with focus on each option and after clicking the page
+    // background; it closes each time and focus returns to "Send message".
     document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, { capture: true });
     return () => {
       document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, { capture: true });
     };
   }, [open]);
 

@@ -296,9 +296,14 @@ export default function SnakeGame() {
       buttons[at < 0 ? 0 : (at + by + buttons.length) % buttons.length].focus();
     };
     const onKey = (e: KeyboardEvent) => {
+      // Escape first, before any other check, from any state (start, playing, paused, dead).
+      if (e.key === "Escape" || e.code === "Escape") {
+        exit();
+        return;
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return; // leave browser shortcuts alone
       const s = statusRef.current;
-      const key = e.key.toLowerCase();
+      const key = (e.key ?? "").toLowerCase(); // autofill fires keydown with no key
       const dir = keyDirs[key] ?? codeDirs[e.code];
       if (dir) {
         if (key.startsWith("arrow") || e.code.startsWith("Arrow")) e.preventDefault(); // never scroll the page
@@ -315,12 +320,20 @@ export default function SnakeGame() {
         if ((e.target as HTMLElement).closest("a, button")) return;
         if (s === "start" || s === "dead") start();
         else if (s === "paused") setStatus("playing");
-      } else if (key === "escape" || e.code === "Escape") {
-        exit(); // from any state
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    /*
+     * Window, capture phase: this runs before any element or bubbling listener, so nothing in
+     * the page can swallow Escape. Audit (every keydown listener in src/): ChoiceButtons
+     * (arrows only), SendMessage (closes its popover, never preventDefault/stopPropagation on
+     * Escape), this one. Lenis, ScrollTrigger, R3F and the HUD add none.
+     * How it was checked: grep -rn "keydown|preventDefault|stopPropagation" src/ lists only those
+     * three. Manual test: open /playground, press Esc on the start screen, mid-game (focus on
+     * the page), paused (focus on a menu button) and on the game-over screen; each returns to /.
+     * The one case it can't cover: in browser fullscreen, the browser takes Esc to leave it.
+     */
+    window.addEventListener("keydown", onKey, { capture: true });
+    return () => window.removeEventListener("keydown", onKey, { capture: true });
   }, [start, exit, setStatus]);
 
   // Loop: rAF draws every frame; the game moves on a fixed tick. rAF stops in hidden tabs.
