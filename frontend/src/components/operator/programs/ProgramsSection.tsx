@@ -6,8 +6,8 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { projects } from "@/data/projects";
 import { CRT_VH, CrtOverlay, LINE_AT, clearCrt, drawCrt } from "../file/CrtCut";
-import { isTouchDevice, liteFor, TIER, useTier } from "../shared/device";
-import { scrollToY } from "../shared/smoothScroll";
+import { isTouchDevice, liteFor, MOBILE_QUERY, TIER, useMediaQuery, useTier } from "../shared/device";
+import { isMobileScroll, scrollLength, scrollToY, TOUCH_LENGTH } from "../shared/smoothScroll";
 import type { SceneAnim, Zone } from "../types";
 import type { Progress } from "./ObjectRig";
 import ProgramLog from "./ProgramLog";
@@ -29,6 +29,8 @@ const WASH_REDUCED: [number, number] = [0.15, 0.6]; // reduced motion: a quick p
 const SNAP_DELAY = 0.2; // seconds the scroll must be still before settling into a hold zone
 const SNAP_DURATION = 0.5; // seconds for the settle (ease-out)
 const SNAP_DELAY_TOUCH = 0.45; // touch: longer, and never while a finger is down
+const SNAP_DURATION_TOUCH = 0.9; // phones and tablets: a slower settle, so the transition reads
+// Phones and tablets: every scroll length here is × TOUCH_LENGTH (shared/smoothScroll.ts).
 // Scroll weight per program, hold zones, flash and entry reveal: see scrollModel.ts.
 // ------------------------------------------------------------------------------------------
 
@@ -93,6 +95,9 @@ export default function ProgramsSection({
   const lite = liteFor(tier);
   const dpr = touch ? TIER[tier].dpr : lite ? 1.5 : 2;
   const antialias = touch ? TIER[tier].antialias : true;
+  // Phones and tablets (touch or < 1024px): the scrubbed scenes are TOUCH_LENGTH × longer.
+  const mobileScroll = useMediaQuery(MOBILE_QUERY);
+  const warpScroll = WARP_SCROLL * (mobileScroll ? TOUCH_LENGTH : 1);
   const project = projects[index];
 
   // A layout effect, so its cleanup (which unpins the section) runs before React removes the
@@ -164,7 +169,7 @@ export default function ProgramsSection({
       const programs = ScrollTrigger.create({
         trigger: section,
         start: "top top",
-        end: () => `+=${window.innerHeight * totalVh}`,
+        end: () => `+=${window.innerHeight * totalVh * scrollLength()}`,
         pin: true,
         invalidateOnRefresh: true,
         onEnter: () => {
@@ -231,10 +236,14 @@ export default function ProgramsSection({
             if (!programs.isActive) return;
             const now = split(programs.progress);
             if (now.crt > 0) return;
-            const target = snapTarget(now.programs * count, direction, count);
+            // Phones and tablets: a swipe that rests inside a hold zone stays there (short swipes
+            // would otherwise always be pulled back); one that rests in a transition settles into
+            // the next hold zone in its direction, never further.
+            const mobile = isMobileScroll();
+            const target = snapTarget(now.programs * count, direction, count, !mobile);
             if (target === null) return;
             const y = programs.start + (target / count) * (programs.end - programs.start) * (programsVh / totalVh);
-            if (Math.abs(y - window.scrollY) > 2) scrollToY(y, { duration: SNAP_DURATION });
+            if (Math.abs(y - window.scrollY) > 2) scrollToY(y, { duration: mobile ? SNAP_DURATION_TOUCH : SNAP_DURATION });
           };
           snapTimer = window.setTimeout(snapNow, (touchInput ? SNAP_DELAY_TOUCH : SNAP_DELAY) * 1000);
         },
@@ -279,7 +288,7 @@ export default function ProgramsSection({
         The warp's scroll room. The hero (rain, name) is fixed, so the screen stays put while this
         scrolls by: effectively pinned for WARP_SCROLL viewports, with no empty space after it.
       */}
-      <div ref={warpRoomRef} style={{ height: `${WARP_SCROLL * 100}svh` }} />
+      <div ref={warpRoomRef} style={{ height: `${warpScroll * 100}svh` }} />
 
       {/* The white wash over the end of the warp, faded off once the Construct is in. */}
       <div ref={washRef} aria-hidden className="pointer-events-none fixed inset-0 z-[8] bg-white opacity-0" />

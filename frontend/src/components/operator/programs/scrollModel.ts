@@ -73,13 +73,16 @@ export const entryWhiteAt = (position: number) => 1 - smoothstep(0, ENTRY_REVEAL
  * Targets are only hold-zone centres. Resting inside a hold zone settles to its centre; resting
  * in a transition settles in the direction of travel (just past a hold zone going down → the
  * next project). Before the first / after the last hold zone, scrolling on out is left alone.
+ * settleInHold false (phones and tablets): resting inside a hold zone stays put.
  */
-export function snapTarget(position: number, direction: number, count: number): number | null {
+export function snapTarget(position: number, direction: number, count: number, settleInHold = true): number | null {
   const index = Math.min(count - 1, Math.max(0, Math.floor(position)));
   const local = position - index;
   let target: number;
-  if (local >= IN_END && local <= HOLD_END) target = index;
-  else if (local > HOLD_END) target = direction > 0 ? index + 1 : index;
+  if (local >= IN_END && local <= HOLD_END) {
+    if (!settleInHold) return null;
+    target = index;
+  } else if (local > HOLD_END) target = direction > 0 ? index + 1 : index;
   else target = direction < 0 ? index - 1 : index;
   if (target < 0 || target > count - 1) return null;
   return target + HOLD_CENTRE;
