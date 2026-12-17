@@ -7,6 +7,9 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["192.168.1.35"],
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    agentUpgrade: "security", // Next.js nudges agents to upgrade when a security advisory lands
+  },
   turbopack: {
     rules: {
       "*.css": {
